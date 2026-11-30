@@ -67,6 +67,10 @@ read -r checksum checksum_name < "$archive_path.sha256"
 test -s "$root/secrets.env"
 test -s "$root/production-reference.json"
 test -d "$dataset"
+# Each case is a directory holding case.json and audio.wav; the set grows over time.
+dataset_cases=$(find "$dataset" -mindepth 2 -maxdepth 2 -name case.json | wc -l | tr -d ' ')
+dataset_audio=$(find "$dataset" -mindepth 2 -maxdepth 2 -name audio.wav | wc -l | tr -d ' ')
+(( dataset_cases > 0 && dataset_audio == dataset_cases ))
 compgen -G "$root/audio/*.wav" >/dev/null
 mkdir -p "$root/releases"
 release=$(mktemp -d "$root/releases/$tag.XXXXXXXX")
@@ -119,7 +123,7 @@ image="audio-translation-prod:$tag"
 switched=1
 compose "$release" "$tag" up --detach --wait --wait-timeout 300 --no-build --pull never
 
-/usr/bin/python3 - "$url" "$commit" "$archives/build.json" "$receipt" <<'PY'
+/usr/bin/python3 - "$url" "$commit" "$archives/build.json" "$receipt" "$dataset_cases" <<'PY'
 import json
 import os
 import sys
@@ -127,7 +131,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import ProxyHandler, build_opener
 
-url, commit, manifest, receipt = sys.argv[1:]
+url, commit, manifest, receipt, expected_cases = sys.argv[1:]
+expected_cases = int(expected_cases)
 opener = build_opener(ProxyHandler({}))
 
 def fetch(path):
@@ -141,7 +146,8 @@ assert json.loads(fetch("/sim/api/status"))["backend_alive"] is True
 assert json.loads(fetch("/sim/api/build-info"))["commit"] == commit
 accuracy = json.loads(fetch("/accuracy/api/health"))
 assert accuracy["status"] == "ok" and accuracy["test_server"] is True
-assert accuracy["dataset_cases"] == 100 and accuracy["dataset_audio"] == 100
+assert accuracy["dataset_cases"] == expected_cases and accuracy["dataset_audio"] == expected_cases, \
+    (accuracy["dataset_cases"], accuracy["dataset_audio"], expected_cases)
 assert accuracy["model_key"] is True
 assert fetch("/?mode=records")
 package = json.loads(Path(manifest).read_text(encoding="utf-8"))
