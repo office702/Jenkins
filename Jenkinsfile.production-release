@@ -27,7 +27,9 @@ pipeline {
                 script {
                     def requester = currentBuild.getBuildCauses().find { it.userId }
                     env.RELEASE_REQUESTED_BY = requester?.userId ?: 'automation'
-                    def artifacts = build job: '/packaging/audioTranslation', wait: true, propagate: true
+                    def artifacts = build job: '/packaging/audioTranslation', wait: true, propagate: true,
+                        parameters: [booleanParam(name: 'DOCKER_ONLY', value: false),
+                                     string(name: 'SOURCE_BRANCH', value: 'main')]
                     env.PACKAGE_BUILD_NUMBER = artifacts.number.toString()
                     currentBuild.description = 'Production release from package #' + env.PACKAGE_BUILD_NUMBER
                 }
@@ -60,6 +62,8 @@ root, number = Path(sys.argv[1]), sys.argv[2]
 manifest = json.loads((root / "build.json").read_text(encoding="utf-8"))
 commit, digest, image_id = (manifest[key] for key in ("git_commit", "sha256", "image_id"))
 assert re.fullmatch(r"[0-9a-f]{40}", commit) and re.fullmatch(r"[1-9][0-9]*", number)
+# Packages built before branch support carry no source_branch; they were all main.
+assert manifest.get("source_branch", "main") == "main", "production only accepts main packages"
 assert re.fullmatch(r"[0-9a-f]{64}", digest) and re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)
 tag = f"amd64-{commit[:12]}-b{number}"
 assert manifest["platform"] == "linux/amd64" and manifest["image"] == "audio-translation-prod:" + tag

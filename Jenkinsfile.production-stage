@@ -52,6 +52,8 @@ manifest = json.loads((root / "build.json").read_text(encoding="utf-8"))
 commit = manifest["git_commit"]
 assert re.fullmatch(r"[0-9a-f]{40}", commit), commit
 assert re.fullmatch(r"[1-9][0-9]*", number), number
+# Packages built before branch support carry no source_branch; they were all main.
+assert manifest.get("source_branch", "main") == "main", "production only accepts main packages"
 assert manifest["platform"] == "linux/amd64"
 tag = f"amd64-{commit[:12]}-b{number}"
 assert manifest["image"] == "audio-translation-prod:" + tag

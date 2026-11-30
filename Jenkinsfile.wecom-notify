@@ -15,6 +15,7 @@ pipeline {
         string(name: 'TRIGGER_JOB')
         string(name: 'PACKAGE_BUILD')
         string(name: 'SOURCE_COMMIT')
+        string(name: 'SOURCE_BRANCH')
     }
 
     stages {
@@ -65,6 +66,9 @@ if event.startswith("package_"):
 lines.append(f"构建 #{number} · 发起人 {requester}")
 if re.fullmatch(r"[1-9][0-9]*", package_build):
     lines.append(f"打包任务 #{package_build}")
+source_branch = env.get("SOURCE_BRANCH", "")
+if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", source_branch):
+    lines.append(f"分支 `{source_branch}`")
 if re.fullmatch(r"[a-f0-9]{40}", source_commit):
     lines.append(f"源码提交 `{source_commit[:12]}`")
 if re.fullmatch(r"https?://[a-zA-Z0-9.:/_%-]+", url):

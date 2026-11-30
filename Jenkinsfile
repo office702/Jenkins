@@ -21,7 +21,8 @@ def notifyPackaging(String status) {
             string(name: 'REPORT_URL', value: env.BUILD_URL ?: ''),
             string(name: 'REQUESTED_BY', value: env.PACKAGE_REQUESTED_BY ?: 'automation'),
             string(name: 'TRIGGER_JOB', value: env.PACKAGE_TRIGGER_JOB ?: ''),
-            string(name: 'SOURCE_COMMIT', value: env.PACKAGE_COMMIT ?: '')
+            string(name: 'SOURCE_COMMIT', value: env.PACKAGE_COMMIT ?: ''),
+            string(name: 'SOURCE_BRANCH', value: env.SOURCE_BRANCH ?: '')
         ]
     }
 }
@@ -40,11 +41,12 @@ pipeline {
     parameters {
         booleanParam(name: 'DOCKER_ONLY', defaultValue: false,
                      description: 'Build and archive the server Docker image only.')
+        string(name: 'SOURCE_BRANCH', defaultValue: 'main', trim: true,
+               description: 'Branch of office702/audioTranslation to package. Production only accepts main packages.')
     }
 
     environment {
         SOURCE_URL = 'https://github.com/office702/audioTranslation.git'
-        SOURCE_BRANCH = 'main'
         GIT_TERMINAL_PROMPT = '0'
         GIT_CONFIG_COUNT = '0'
         WIN_GIT = 'C:/Users/Administrator/AppData/Local/UGit/app-5.55.1/resources/app/git/cmd/git.exe'
@@ -58,6 +60,12 @@ pipeline {
         stage('Notify packaging start') {
             steps {
                 script {
+                    def branch = params.SOURCE_BRANCH ?: 'main'
+                    if (!(branch ==~ /[A-Za-z0-9][A-Za-z0-9._\/-]{0,199}/) || branch.contains('..') ||
+                            branch.endsWith('/') || branch.endsWith('.lock')) {
+                        error('SOURCE_BRANCH must be a plain branch name such as main or feature/x.')
+                    }
+                    env.SOURCE_BRANCH = branch
                     env.PACKAGE_REQUESTED_BY = 'automation'
                     catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS', catchInterruptions: false,
                                message: 'Could not resolve the packaging trigger.') {
@@ -175,6 +183,7 @@ manifest = {
     "image": tag,
     "image_id": image_id,
     "git_commit": os.environ["PACKAGE_COMMIT"],
+    "source_branch": os.environ["SOURCE_BRANCH"],
     "triggered_by": os.environ["PACKAGE_REQUESTED_BY"],
     "jenkins_build_url": os.environ["BUILD_URL"],
 }
@@ -246,6 +255,7 @@ PY
                                 installer_type = 'upgrade'
                                 version = $version
                                 git_commit = $env:PACKAGE_COMMIT
+                                source_branch = $env:SOURCE_BRANCH
                                 triggered_by = $env:PACKAGE_REQUESTED_BY
                                 jenkins_build_url = $env:BUILD_URL
                             }

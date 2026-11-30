@@ -149,6 +149,7 @@ deployment = {
     "environment": "test",
     "url": url,
     "git_commit": commit,
+    "source_branch": package.get("source_branch", "main"),
     "image": package["image"],
     "archive_sha256": package["sha256"],
     "package_build_url": package["jenkins_build_url"],

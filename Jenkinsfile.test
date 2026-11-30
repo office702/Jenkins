@@ -11,6 +11,8 @@ pipeline {
     parameters {
         string(name: 'DOCKER_PACKAGE_BUILD', defaultValue: '', trim: true,
                description: 'Optional shared build number whose archived Docker image will be verified and deployed to the test server.')
+        string(name: 'SOURCE_BRANCH', defaultValue: 'main', trim: true,
+               description: 'Branch of office702/audioTranslation to package and deploy. Ignored when DOCKER_PACKAGE_BUILD is set.')
     }
 
     stages {
@@ -26,10 +28,11 @@ pipeline {
                         env.PACKAGE_BUILD_NUMBER = params.DOCKER_PACKAGE_BUILD
                     } else {
                         def packaged = build job: '/packaging/audioTranslation', wait: true, propagate: true,
-                            parameters: [booleanParam(name: 'DOCKER_ONLY', value: true)]
+                            parameters: [booleanParam(name: 'DOCKER_ONLY', value: true),
+                                         string(name: 'SOURCE_BRANCH', value: params.SOURCE_BRANCH ?: 'main')]
                         env.PACKAGE_BUILD_NUMBER = packaged.number.toString()
                     }
-                    currentBuild.description = 'Mac mini 8020 test server - package #' + env.PACKAGE_BUILD_NUMBER
+                    currentBuild.description = '8020 test server - package #' + env.PACKAGE_BUILD_NUMBER
                 }
             }
         }
@@ -41,6 +44,15 @@ pipeline {
                     selector: specific(env.PACKAGE_BUILD_NUMBER),
                     filter: 'artifacts/docker/*.tar.gz,artifacts/docker/*.tar.gz.sha256,artifacts/docker/build.json,artifacts/docker/source-build-info.json,artifacts/docker/compose.yaml,artifacts/docker/gateway.conf',
                     fingerprintArtifacts: false
+                script {
+                    // Packages built before branch support carry no source_branch; they were all main.
+                    def branch = sh(returnStdout: true, script: '''/usr/bin/python3 -c '
+import json, re
+branch = json.load(open("artifacts/docker/build.json", encoding="utf-8")).get("source_branch", "main")
+print(branch if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}", branch) else "unknown")
+' ''').trim()
+                    currentBuild.description = '8020 test server - ' + branch + ' - package #' + env.PACKAGE_BUILD_NUMBER
+                }
                 sh '''#!/bin/bash
 set -euo pipefail
 deploy="$HOME/Library/Application Support/Jenkins/audio-test-server/deploy-8020.sh"
