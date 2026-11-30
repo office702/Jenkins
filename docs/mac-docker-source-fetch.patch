@@ -1,0 +1,63 @@
+diff --git a/Jenkinsfile b/Jenkinsfile
+index f16fbbb..f74f9d7 100644
+--- a/Jenkinsfile
++++ b/Jenkinsfile
+@@ -69,7 +69,44 @@ pipeline {
+                 }
+             }
+         }
++        stage('Fetch Docker source on Mac') {
++            when {
++                beforeAgent true
++                expression { params.DOCKER_ONLY }
++            }
++            agent { label 'audio-mac-docker' }
++            steps {
++                deleteDir()
++                // github-audiotranslation is an SSH alias on the Mac for the read-only deploy key.
++                sh '''#!/bin/bash
++set -euo pipefail
++/usr/bin/git clone --config core.autocrlf=false --depth 1 --single-branch --branch "$SOURCE_BRANCH" \
++    -- git@github-audiotranslation:office702/audioTranslation.git source
++'''
++                script {
++                    env.PACKAGE_COMMIT = sh(returnStdout: true, script: '/usr/bin/git -C source rev-parse --verify HEAD').trim()
++                    if (!(env.PACKAGE_COMMIT ==~ /[a-f0-9]{40}/)) {
++                        error('The checkout did not return a valid Git commit.')
++                    }
++                    currentBuild.description = env.SOURCE_BRANCH + ' @ ' + env.PACKAGE_COMMIT.take(12)
++                }
++                sh '''#!/bin/bash
++set -euo pipefail
++/usr/bin/python3 source/server/container/package.py --output "$PWD/pipeline-input/docker-source.tar.gz"
++'''
++                stash name: 'docker-source', includes: 'pipeline-input/docker-source.tar.gz'
++            }
++            post {
++                cleanup {
++                    deleteDir()
++                }
++            }
++        }
+         stage('Fetch source') {
++            when {
++                beforeAgent true
++                expression { !params.DOCKER_ONLY }
++            }
+             agent { label 'audio-windows' }
+             steps {
+                 deleteDir()
+@@ -101,13 +138,6 @@ pipeline {
+                 unsuccessful {
+                     deleteDir()
+                 }
+-                success {
+-                    script {
+-                        if (params.DOCKER_ONLY) {
+-                            deleteDir()
+-                        }
+-                    }
+-                }
+             }
+         }
+         stage('Build and archive') {

@@ -57,7 +57,7 @@ services:
       client-logs: {condition: service_healthy}
     networks: [ingress, test-data]
     ports:
-      - "192.168.11.147:18100:8080"
+      - "0.0.0.0:18100:8080"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - type: bind

@@ -5,7 +5,7 @@ umask 077
 root=$(cd "$(dirname "$0")" && pwd -P)
 archives=$1
 receipt=$2
-url=http://192.168.11.147:18100
+url=http://127.0.0.1:18100
 export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 
 docker() { command docker --context desktop-linux "$@"; }

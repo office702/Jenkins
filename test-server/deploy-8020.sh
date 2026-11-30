@@ -6,7 +6,19 @@ umask 077
 root=$(cd "$(dirname "$0")" && pwd -P)
 archives=$1
 receipt=$2
-url=http://192.168.11.147:8020
+bind_address=${TEST_BIND_ADDRESS:-}
+if [[ -z "$bind_address" && -s "$root/bind-address" ]]; then
+    bind_address=$(<"$root/bind-address")
+fi
+if [[ -z "$bind_address" ]]; then
+    echo "Set TEST_BIND_ADDRESS or configure $root/bind-address." >&2
+    exit 1
+fi
+probe_address=$bind_address
+if [[ "$bind_address" == 0.0.0.0 ]]; then
+    probe_address=127.0.0.1
+fi
+url="http://$probe_address:8020"
 dataset="$HOME/qa-data/case-form-top100-20261125"
 export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 
@@ -15,7 +27,7 @@ docker() { command docker --context desktop-linux "$@"; }
 compose() {
     local config=$1 tag=$2
     shift 2
-    IMAGE_TAG="$tag" BIND_ADDRESS=192.168.11.147 GATEWAY_PORT=8020 ACCURACY_DATASET_DIR="$dataset" \
+    IMAGE_TAG="$tag" BIND_ADDRESS="$bind_address" GATEWAY_PORT=8020 ACCURACY_DATASET_DIR="$dataset" \
         docker compose --project-name audio-test-server --project-directory "$config" \
         --file "$config/compose.yaml" "$@"
 }
@@ -79,10 +91,10 @@ assert set(config["services"]) == {"app", "gateway"}
 assert app["environment"]["AUDIO_TEST_SERVER"] == "1"
 assert not app.get("ports")
 ports = gateway["ports"]
-assert len(ports) == 1 and ports[0]["host_ip"] == "192.168.11.147" and str(ports[0]["published"]) == "8020"
+assert len(ports) == 1 and ports[0]["host_ip"] == sys.argv[1] and str(ports[0]["published"]) == "8020"
 assert config["volumes"]["runtime"]["name"] == "audio-test-server_runtime"
 assert any(mount["target"] == "/qa-dataset" and mount["read_only"] for mount in app["volumes"])
-'
+' "$bind_address"
 
 switched=0
 finish() {
