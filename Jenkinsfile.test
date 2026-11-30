@@ -11,7 +11,7 @@ pipeline {
     parameters {
         string(name: 'DOCKER_PACKAGE_BUILD', defaultValue: '', trim: true,
                description: 'Optional shared build number whose archived Docker image will be verified and deployed to the test server.')
-        string(name: 'SOURCE_BRANCH', defaultValue: 'main', trim: true,
+        choice(name: 'SOURCE_BRANCH', choices: ['main', 'workflow-opt'],
                description: 'Branch of office702/audioTranslation to package and deploy. Ignored when DOCKER_PACKAGE_BUILD is set.')
     }
 
